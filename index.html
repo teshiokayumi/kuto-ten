@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>句点改行ツール</title>
+<style>
+  :root {
+    --ink: #e8e3d9;
+    --ink-dim: #9a9384;
+    --bg: #14110d;
+    --panel: #1d1914;
+    --panel-edge: #2e2820;
+    --accent: #c2452d;
+    --accent-soft: #d98a6a;
+    --gold: #b89456;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(194,69,45,0.10), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+    line-height: 1.7;
+    padding: 40px 20px 80px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { margin-bottom: 32px; }
+  .eyebrow {
+    font-size: 11px; letter-spacing: 0.4em; color: var(--gold);
+    text-transform: uppercase; margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 30px; font-weight: 600; margin: 0 0 6px;
+    letter-spacing: 0.08em;
+  }
+  h1 .moon {
+    display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--accent); margin-left: 10px; vertical-align: middle;
+    box-shadow: 0 0 14px rgba(194,69,45,0.7);
+  }
+  .sub { color: var(--ink-dim); font-size: 14px; }
+  .field { margin-bottom: 22px; }
+  label {
+    display: block; font-size: 12px; letter-spacing: 0.2em;
+    color: var(--ink-dim); margin-bottom: 8px;
+  }
+  textarea {
+    width: 100%; min-height: 200px; resize: vertical;
+    background: var(--panel); color: var(--ink);
+    border: 1px solid var(--panel-edge); border-radius: 4px;
+    padding: 16px; font-family: inherit; font-size: 15px; line-height: 1.85;
+    outline: none; transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--accent-soft); }
+  #out { background: #100d0a; white-space: pre-wrap; }
+  .controls {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    margin-bottom: 22px;
+  }
+  .opt { display: flex; align-items: center; gap: 7px; color: var(--ink-dim); font-size: 13px; cursor: pointer; }
+  .opt input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .spacer { flex: 1; }
+  button {
+    font-family: inherit; font-size: 14px; letter-spacing: 0.1em;
+    border: none; border-radius: 4px; padding: 11px 22px; cursor: pointer;
+    transition: transform .1s, opacity .2s;
+  }
+  button:active { transform: translateY(1px); }
+  .primary { background: var(--accent); color: #fff; }
+  .ghost { background: transparent; color: var(--ink-dim); border: 1px solid var(--panel-edge); }
+  .ghost:hover { color: var(--ink); border-color: var(--accent-soft); }
+  .stat { font-size: 12px; color: var(--ink-dim); margin-top: 8px; min-height: 16px; }
+  .stat b { color: var(--gold); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Sugar Tail Tools</div>
+    <h1>句点改行ツール<span class="moon"></span></h1>
+    <p class="sub">PDFからコピーした文章を「。」ごとに改行で整えます。</p>
+  </header>
+
+  <div class="field">
+    <label>入力</label>
+    <textarea id="in" placeholder="ここに文章を貼り付けてください。"></textarea>
+  </div>
+
+  <div class="controls">
+    <label class="opt"><input type="checkbox" id="dropExisting" checked>既存の改行・余分な空白を除去</label>
+    <label class="opt"><input type="checkbox" id="blankLine">文ごとに空行を入れる</label>
+    <label class="opt"><input type="checkbox" id="alsoQ">「！」「？」でも改行する</label>
+    <div class="spacer"></div>
+    <button class="primary" id="run">変換</button>
+    <button class="ghost" id="copy">コピー</button>
+    <button class="ghost" id="clear">クリア</button>
+  </div>
+
+  <div class="field">
+    <label>出力</label>
+    <textarea id="out" readonly placeholder="変換結果がここに表示されます。"></textarea>
+    <div class="stat" id="stat"></div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function convert() {
+    let text = $('in').value;
+    if (!text.trim()) { $('out').value = ''; $('stat').textContent = ''; return; }
+
+    // 既存の改行と連続空白を一旦ならす
+    if ($('dropExisting').checked) {
+      text = text.replace(/[ \t\u3000]*[\r\n]+[ \t\u3000]*/g, '');
+      text = text.replace(/[ \t\u3000]{2,}/g, ' ');
+    }
+
+    // 句点（＋任意で！？）の直後で分割。閉じ括弧や引用符が続く場合はそれも含める
+    const enders = $('alsoQ').checked ? '。！？!?' : '。';
+    const re = new RegExp('([' + enders + '][」』）)】〕\\]”’"\']*)', 'g');
+    text = text.replace(re, '$1\n');
+
+    // 各行を整える
+    let lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+    const joiner = $('blankLine').checked ? '\n\n' : '\n';
+    const result = lines.join(joiner);
+
+    $('out').value = result;
+    $('stat').innerHTML = '文の数 <b>' + lines.length + '</b>　／　文字数 <b>' + result.replace(/\n/g, '').length + '</b>';
+  }
+
+  $('run').addEventListener('click', convert);
+  $('in').addEventListener('input', () => { if ($('out').value) convert(); });
+  ['dropExisting','blankLine','alsoQ'].forEach(id => $(id).addEventListener('change', convert));
+
+  $('copy').addEventListener('click', async () => {
+    if (!$('out').value) return;
+    try {
+      await navigator.clipboard.writeText($('out').value);
+      const btn = $('copy'); const t = btn.textContent;
+      btn.textContent = 'コピー済'; setTimeout(() => btn.textContent = t, 1200);
+    } catch (e) {
+      $('out').select(); document.execCommand('copy');
+    }
+  });
+
+  $('clear').addEventListener('click', () => {
+    $('in').value = ''; $('out').value = ''; $('stat').textContent = ''; $('in').focus();
+  });
+</script>
+</body>
+</html>
